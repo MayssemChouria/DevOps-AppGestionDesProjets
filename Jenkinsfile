@@ -71,10 +71,14 @@ pipeline {
       }
     }
     stage('SonarQube') {
-      steps {
-        withSonarQubeEnv('SonarQube') { sh 'mvn verify sonar:sonar' }
+  steps {
+    dir('backend') {
+      withSonarQubeEnv('SonarQube') {
+        sh 'mvn verify sonar:sonar'
       }
     }
+  }
+}
     stage('Quality Gate') {
       steps {
         timeout(time: 5, unit: 'MINUTES') { waitForQualityGate abortPipeline: true }
