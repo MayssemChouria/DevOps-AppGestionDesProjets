@@ -53,21 +53,20 @@ pipeline {
     stage('Build Docker Image') {
       steps {
         script {
-          app = docker.build("${env.DOCKER_IMAGE}:${env.BUILD_NUMBER}", "-f backend/Dockerfile backend/")
-          app.inside {
-            // Optionnel si besoin de manipuler
-          }
+          def customImage = docker.build("${env.DOCKER_IMAGE}:${env.BUILD_NUMBER}", "-f backend/Dockerfile backend/")
+                    
+                    
+                    customImage.tag("latest")
         }
       }
     }
     stage('Push to DockerHub') {
       steps {
         script {
-          // Utilisation des identifiants configurés dans Jenkins
           docker.withRegistry('https://index.docker.io/v1/', 'dockerhub-credentials') {
-            app.push("latest")
-            app.push("${env.BUILD_NUMBER}")
-          }
+                        sh "docker push ${env.DOCKER_IMAGE}:${env.BUILD_NUMBER}"
+                        sh "docker push ${env.DOCKER_IMAGE}:latest"
+                    }
         }
       }
     }
