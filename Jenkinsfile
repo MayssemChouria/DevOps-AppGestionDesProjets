@@ -1,57 +1,79 @@
 pipeline {
-agent any
-tools {
-jdk 'JAVA_HOME'
-maven 'MAVEN_HOME'
-}
-environment {
-MAVEN_OPTS = '-Xmx1024m'
-}
-triggers {
-githubPush() // déclenché par le webhook GitHub
-// pollSCM('H/2 * * * ') // solution de secours si le webhook n'est pas joignable
-}
-stages {
-stage('Checkout GitHub') {
-steps {
-git branch: 'main',
-url: 'https://github.com/MayssemChouria/DevOps-AppGestionDesProjets.git'
-}
-}
-stage('Build Backend') {
-steps {
-dir('backend') {
-sh 'mvn clean compile'
-}
-}
-}
-stage('Tests unitaires') {
-steps {
-dir('backend') {
-sh 'mvn test'
-}
-}
-post {
-always {
-junit 'backend/target/surefire-reports/*.xml'
-}
-}
-}
-stage('Package') {
-steps {
-dir('backend') {
-sh 'mvn package -DskipTests'
-}
-}
-post {
-success {
-archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
-}
-}
-}
-}
-post {
-success { echo 'Pipeline réussie : le livrable est dans backend/target.' }
-failure { echo 'La pipeline a échoué.' }
-}
+  agent any
+  tools {
+    jdk 'JAVA_HOME'
+    maven 'MAVEN_HOME'
+  }
+  environment {
+    MAVEN_OPTS = '-Xmx1024m'
+    DOCKER_IMAGE = 'mayssemchouria/devops-appgestiondesprojets-backend'
+  }
+  triggers {
+    githubPush() // déclenché par le webhook GitHub
+    // pollSCM('H/2 * * * ') // solution de secours si le webhook n'est pas joignable
+  }
+  stages {
+    stage('Checkout GitHub') {
+      steps {
+        git branch: 'main',
+          url: 'https://github.com/MayssemChouria/DevOps-AppGestionDesProjets.git'
+      }
+    }
+    stage('Build Backend') {
+      steps {
+        dir('backend') {
+          sh 'mvn clean compile'
+        }
+      }
+    }
+    stage('Tests unitaires') {
+      steps {
+        dir('backend') {
+          sh 'mvn test'
+        }
+      }
+      post {
+        always {
+          junit 'backend/target/surefire-reports/*.xml'
+        }
+      }
+    }
+    stage('Package') {
+      steps {
+        dir('backend') {
+          sh 'mvn package -DskipTests'
+        }
+      }
+      post {
+        success {
+          archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
+        }
+      }
+    }
+    stage('Build Docker Image') {
+      steps {
+        script {
+          app = docker.build("${env.DOCKER_IMAGE}:${env.BUILD_NUMBER}", "-f backend/Dockerfile backend/")
+          app.inside {
+            // Optionnel si besoin de manipuler
+          }
+        }
+      }
+    }
+    stage('Push to DockerHub') {
+      steps {
+        script {
+          // Utilisation des identifiants configurés dans Jenkins
+          docker.withRegistry('https://index.docker.io/v1/', 'dockerhub-credentials') {
+            app.push("latest")
+            app.push("${env.BUILD_NUMBER}")
+          }
+        }
+      }
+    }
+  }
+  post {
+    success { echo 'Pipeline réussie : le livrable est dans backend/target.' }
+    failure { echo 'La pipeline a échoué.' }
+  }
 }
