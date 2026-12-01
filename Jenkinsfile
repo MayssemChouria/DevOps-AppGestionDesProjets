@@ -70,11 +70,11 @@ pipeline {
         }
       }
     }
-    stage('SonarQube') {
+stage('SonarQube') {
   steps {
     dir('backend') {
       withSonarQubeEnv('SonarQube') {
-        sh 'mvn verify sonar:sonar'
+        sh 'mvn verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'
       }
     }
   }
